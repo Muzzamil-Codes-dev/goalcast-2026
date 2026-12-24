@@ -6,7 +6,7 @@ from functools import lru_cache
 from fastapi import HTTPException
 
 from goalcast.api.predictor import Predictor
-from goalcast.data.db import Prediction, get_session, init_db
+from goalcast.data.db import Prediction, get_session
 from goalcast.logging_conf import get_logger
 from goalcast.models.bundle import ModelBundle
 
@@ -38,7 +38,6 @@ def check_teams(teams: list[str], predictor: Predictor) -> None:
 def log_prediction(pred: dict, model_name: str = "goalcast-wdl") -> None:
     """Save a /predict/match prediction, to compare with the real result later."""
     try:
-        init_db()
         session = get_session()
         session.add(Prediction(
             home_team=pred["home_team"], away_team=pred["away_team"],

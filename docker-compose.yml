@@ -25,7 +25,10 @@ services:
   dashboard:
     build: { context: ., dockerfile: Dockerfile.dashboard }
     env_file: .env
-    depends_on: [api]
+    environment:
+      DATABASE_URL: postgresql+psycopg2://goalcast:goalcast@db:5432/goalcast
+    depends_on:
+      db: { condition: service_healthy }
     ports: ["8501:8501"]
 
 volumes:

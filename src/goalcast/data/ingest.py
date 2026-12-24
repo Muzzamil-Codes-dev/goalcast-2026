@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from goalcast.config import DATA_DIR, settings
-from goalcast.data.db import Match, Team, get_session, init_db
+from goalcast.data.db import Match, Team, get_session
 from goalcast.data.quality import check
 from goalcast.data.schema import validate_matches
 from goalcast.logging_conf import get_logger
@@ -105,7 +105,6 @@ def ingest() -> pd.DataFrame:
     raw_path = DATA_DIR / "raw" / "matches.parquet"
     df.to_parquet(raw_path, index=False)
 
-    init_db()
     session = get_session()
     session.query(Match).delete()
     session.query(Team).delete()

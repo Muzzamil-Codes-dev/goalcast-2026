@@ -80,8 +80,7 @@ def get_engine(url: str | None = None):
 
 
 def get_session(url: str | None = None):
-    return sessionmaker(bind=get_engine(url), expire_on_commit=False, future=True)()
-
-
-def init_db(url: str | None = None) -> None:
-    Base.metadata.create_all(get_engine(url))
+    """A new session. Any missing tables are created first, so an empty database just works."""
+    engine = get_engine(url)
+    Base.metadata.create_all(engine)
+    return sessionmaker(bind=engine, expire_on_commit=False, future=True)()

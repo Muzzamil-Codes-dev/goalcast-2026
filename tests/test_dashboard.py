@@ -1,10 +1,15 @@
-"""Tests for the dashboard's shared match pickers."""
+"""Tests for the dashboard."""
 from __future__ import annotations
 
 from pathlib import Path
 
 import pytest
+import streamlit as st
 from streamlit.testing.v1 import AppTest
+
+from goalcast.api.predictor import Predictor
+from goalcast.models import dataset
+from goalcast.models.bundle import ModelBundle
 
 DASHBOARD = Path(__file__).resolve().parents[1] / "dashboard"
 
@@ -41,3 +46,19 @@ def test_pickers_stop_when_a_team_plays_itself():
     at.selectbox[1].select("Spain").run()
 
     assert at.info[0].value == "Pick two different teams."
+
+
+@pytest.mark.parametrize("page", ["5_Model_Performance.py", "6_Monitoring.py"])
+def test_database_pages_work_on_an_empty_database(page, predictor, monkeypatch):
+    def no_feature_table():
+        raise FileNotFoundError("not needed for this test")
+
+    monkeypatch.setattr(ModelBundle, "exists", staticmethod(lambda path=None: True))
+    monkeypatch.setattr(Predictor, "load", classmethod(lambda cls: predictor))
+    monkeypatch.setattr(dataset, "time_split", no_feature_table)  # the drift table
+    st.cache_resource.clear()
+
+    at = AppTest.from_file(str(DASHBOARD / "pages" / page), default_timeout=30).run()
+    st.cache_resource.clear()
+
+    assert not at.exception

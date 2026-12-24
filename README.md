@@ -88,7 +88,7 @@ Or run it with Docker and PostgreSQL:
 
 ```bash
 make pipeline     # first, so the images include a trained model
-make up           # postgres + api + dashboard (the API logs predictions to PostgreSQL)
+make up           # postgres + api + dashboard (run history starts empty there)
 ```
 
 ## Project structure

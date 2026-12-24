@@ -14,7 +14,7 @@ import shutil
 from pathlib import Path
 
 from goalcast.config import ARTIFACT_DIR
-from goalcast.data.db import ModelRun, get_session, init_db
+from goalcast.data.db import ModelRun, get_session
 from goalcast.logging_conf import get_logger
 from goalcast.models.bundle import BUNDLE_PATH
 
@@ -76,7 +76,6 @@ def promote(candidate_path: Path = CANDIDATE_PATH, production_path: Path = BUNDL
 
 
 def _record_promotion(version: str) -> None:
-    init_db()
     session = get_session()
     session.query(ModelRun).filter(ModelRun.stage == "production").update({"stage": "archived"})
     session.query(ModelRun).filter(ModelRun.version == version).update({"stage": "production"})

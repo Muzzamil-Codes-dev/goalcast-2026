@@ -105,3 +105,8 @@ def test_missing_model_message_gives_a_command_that_fixes_it(monkeypatch):
 
     assert "make pipeline" in detail
     assert "goalcast.models.train" not in detail
+
+
+@pytest.mark.parametrize("path", ["/metrics", "/model/info"])
+def test_database_endpoints_work_on_an_empty_database(client, path):
+    assert client.get(path).status_code == 200

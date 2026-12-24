@@ -3,14 +3,13 @@ from __future__ import annotations
 
 import numpy as np
 
-from goalcast.data.db import Prediction, get_session, init_db
+from goalcast.data.db import Prediction, get_session
 from goalcast.models.evaluate import classification_metrics
 from goalcast.monitoring.drift import _psi, realized_performance
 
 
 def test_realized_performance_matches_the_evaluation_metrics():
     settled = [((0.7, 0.2, 0.1), "home_win"), ((0.6, 0.3, 0.1), "away_win")]
-    init_db()
     session = get_session()
     for (p_home, p_draw, p_away), outcome in settled:
         session.add(Prediction(

@@ -13,7 +13,7 @@ import mlflow
 import numpy as np
 
 from goalcast.config import settings
-from goalcast.data.db import ModelRun, get_session, init_db
+from goalcast.data.db import ModelRun, get_session
 from goalcast.features.build import build_features
 from goalcast.features.elo import current_ratings
 from goalcast.logging_conf import get_logger
@@ -89,7 +89,6 @@ def train() -> ModelBundle:
 
 
 def _record_run(version: str, metrics: dict) -> None:
-    init_db()
     session = get_session()
     session.merge(ModelRun(
         run_id=version, model_name=settings.model_name, version=version, stage="staging",
