@@ -38,3 +38,14 @@ def test_simulate_group(client, predictor):
     r = client.post("/simulate/group", json={"teams": predictor.teams[:4], "n_sims": 200})
     assert r.status_code == 200
     assert len(r.json()["results"]) == 4
+
+
+def test_simulate_tournament(client):
+    r = client.post("/simulate/tournament", json={"n_sims": 100})
+    assert r.status_code == 200
+    assert len(r.json()["results"]) == 48
+
+
+def test_simulate_tournament_rejects_wrong_groups(client):
+    r = client.post("/simulate/tournament", json={"groups": {"A": ["Spain"]}, "n_sims": 100})
+    assert r.status_code == 422

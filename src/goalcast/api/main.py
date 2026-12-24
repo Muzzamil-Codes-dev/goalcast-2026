@@ -1,7 +1,7 @@
 """GoalCast 2026 FastAPI service."""
 from __future__ import annotations
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 
 from goalcast import __version__
 from goalcast.api.deps import get_predictor, log_prediction
@@ -14,7 +14,7 @@ from goalcast.api.schemas import (
     TournamentRequest,
 )
 from goalcast.models.registry import get_production
-from goalcast.simulation.monte_carlo import simulate_group, simulate_tournament
+from goalcast.simulation.monte_carlo import simulate_group, simulate_world_cup
 
 app = FastAPI(
     title="GoalCast 2026 API",
@@ -64,7 +64,10 @@ def sim_group(req: GroupRequest, predictor: Predictor = Depends(get_predictor)) 
 
 @app.post("/simulate/tournament")
 def sim_tournament(req: TournamentRequest, predictor: Predictor = Depends(get_predictor)) -> dict:
-    df = simulate_tournament(predictor.b.poisson, req.groups, n_sims=req.n_sims)
+    try:
+        df = simulate_world_cup(predictor.b.poisson, req.groups, n_sims=req.n_sims)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     return {"results": df.to_dict(orient="records")}
 
 

@@ -1,9 +1,9 @@
-"""Simplified Dixon-Coles bivariate Poisson goals model.
+"""Dixon-Coles goals model.
 
-Estimates per-team attack & defense strengths plus home advantage via Poisson
-regression, then builds a scoreline probability matrix with a low-score correction.
-One model yields: expected goals, most-likely scoreline, W/D/L probabilities, and the
-sampling distribution for the Monte Carlo tournament simulation.
+Estimates each team's attack and defence strength plus home advantage with a Poisson
+regression, then corrects the probabilities of low scores (Dixon and Coles, 1997). One
+model gives expected goals, scorelines, win/draw/loss probabilities and the results that
+the tournament simulation draws from.
 """
 from __future__ import annotations
 
@@ -11,11 +11,16 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
+from scipy.optimize import minimize_scalar
+from scipy.sparse import csr_matrix
 from scipy.stats import poisson
 from sklearn.linear_model import PoissonRegressor
 
 MAX_GOALS = 10
-DEFAULT_RHO = -0.08  # Dixon-Coles low-score dependence parameter
+# Both chosen on 2020-2023 matches only: see scripts/tune_poisson.py.
+HALF_LIFE_YEARS = 3.0
+ALPHA = 1e-4
+MIN_WEIGHT = 0.001  # older matches than this would add time and change nothing
 
 
 @dataclass
@@ -25,52 +30,84 @@ class PoissonGoals:
     defense: dict[str, float] = field(default_factory=dict)
     intercept: float = 0.0
     home_coef: float = 0.0
-    rho: float = DEFAULT_RHO
+    rho: float = 0.0  # low-score correction, fitted below
+    half_life_years: float = HALF_LIFE_YEARS
+    alpha: float = ALPHA
 
     def fit(self, df: pd.DataFrame) -> PoissonGoals:
-        played = df.dropna(subset=["home_score", "away_score"]).copy()
+        played = df.dropna(subset=["home_score", "away_score"])
+        dates = pd.to_datetime(played["match_date"])
+        # A match counts half as much for every half-life that has passed since.
+        age_years = (dates.max() - dates).dt.days.to_numpy() / 365.25
+        weight = 0.5 ** (age_years / self.half_life_years)
+        keep = weight >= MIN_WEIGHT
+        played, weight = played[keep], weight[keep]
+
         self.teams = sorted(pd.unique(played[["home_team", "away_team"]].values.ravel()))
-        idx = {t: i for i, t in enumerate(self.teams)}
-        n = len(self.teams)
+        n, m = len(self.teams), len(played)
+        home = pd.Categorical(played["home_team"], categories=self.teams).codes
+        away = pd.Categorical(played["away_team"], categories=self.teams).codes
+        at_home = (~played["neutral"].astype(bool)).to_numpy(dtype=float)
+        home_goals = played["home_score"].to_numpy(dtype=float)
+        away_goals = played["away_score"].to_numpy(dtype=float)
 
-        # Two rows per match: each team's scoring event.
-        rows, goals = [], []
-        for r in played.itertuples(index=False):
-            neutral = bool(getattr(r, "neutral", False))
-            # home scoring
-            rows.append((idx[r.home_team], idx[r.away_team], 0.0 if neutral else 1.0))
-            goals.append(r.home_score)
-            # away scoring
-            rows.append((idx[r.away_team], idx[r.home_team], 0.0))
-            goals.append(r.away_score)
+        # Two rows per match, one for each team's goals. Columns: attack, defence, home.
+        rows = np.arange(2 * m)
+        X = csr_matrix((
+            np.concatenate([np.ones(4 * m), at_home]),
+            (
+                np.concatenate([rows, rows, rows[:m]]),
+                np.concatenate([home, away, n + away, n + home, np.full(m, 2 * n)]),
+            ),
+        ), shape=(2 * m, 2 * n + 1))
+        model = PoissonRegressor(alpha=self.alpha, max_iter=1000)
+        model.fit(X, np.concatenate([home_goals, away_goals]), sample_weight=np.tile(weight, 2))
 
-        X = np.zeros((len(rows), 2 * n + 1))
-        for k, (att, deff, home) in enumerate(rows):
-            X[k, att] = 1.0
-            X[k, n + deff] = 1.0
-            X[k, 2 * n] = home
-        y = np.asarray(goals, dtype=float)
-
-        model = PoissonRegressor(alpha=1e-4, max_iter=400)
-        model.fit(X, y)
         coef = model.coef_
         self.intercept = float(model.intercept_)
-        self.attack = {t: float(coef[idx[t]]) for t in self.teams}
-        self.defense = {t: float(coef[n + idx[t]]) for t in self.teams}
+        self.attack = dict(zip(self.teams, coef[:n].tolist(), strict=True))
+        self.defense = dict(zip(self.teams, coef[n:2 * n].tolist(), strict=True))
         self.home_coef = float(coef[2 * n])
+
+        expected = model.predict(X)
+        self.rho = self._fit_rho(home_goals, away_goals, expected[:m], expected[m:], weight)
         return self
 
-    def _mean(self, team: str) -> float:
-        # fallback to average strength for unseen teams
+    @staticmethod
+    def _fit_rho(
+        home_goals: np.ndarray, away_goals: np.ndarray,
+        lam_h: np.ndarray, lam_a: np.ndarray, weight: np.ndarray,
+    ) -> float:
+        """The low-score correction that makes the observed results most likely."""
+        cells = [
+            ((home_goals == 0) & (away_goals == 0), -lam_h * lam_a),
+            ((home_goals == 0) & (away_goals == 1), lam_h),
+            ((home_goals == 1) & (away_goals == 0), lam_a),
+            ((home_goals == 1) & (away_goals == 1), -np.ones_like(lam_h)),
+        ]
+
+        def loss(rho: float) -> float:
+            return -sum(
+                float(np.sum(weight[hit] * np.log(np.clip(1 + rho * slope[hit], 1e-9, None))))
+                for hit, slope in cells
+            )
+
+        return float(minimize_scalar(loss, bounds=(-0.2, 0.2), method="bounded").x)
+
+    # Teams the model has never seen get average strength.
+    def _attack(self, team: str) -> float:
         return self.attack.get(team, float(np.mean(list(self.attack.values()) or [0.0])))
+
+    def _defense(self, team: str) -> float:
+        return self.defense.get(team, float(np.mean(list(self.defense.values()) or [0.0])))
 
     def expected_goals(self, home: str, away: str, neutral: bool = False) -> tuple[float, float]:
         home_flag = 0.0 if neutral else 1.0
         lam_h = np.exp(
-            self.intercept + self._mean(home)
-            + self.defense.get(away, 0.0) + self.home_coef * home_flag
+            self.intercept + self._attack(home)
+            + self._defense(away) + self.home_coef * home_flag
         )
-        lam_a = np.exp(self.intercept + self._mean(away) + self.defense.get(home, 0.0))
+        lam_a = np.exp(self.intercept + self._attack(away) + self._defense(home))
         return float(lam_h), float(lam_a)
 
     def _dc_tau(self, i: int, j: int, lam_h: float, lam_a: float) -> float:
@@ -105,5 +142,5 @@ class PoissonGoals:
 
     def most_likely_score(self, home: str, away: str, neutral: bool = False) -> tuple[int, int]:
         mat = self.scoreline_matrix(home, away, neutral)
-        i, j = np.unravel_index(int(mat.argmax()), mat.shape)
+        i, j = np.unravel_index(int(np.argmax(mat)), mat.shape)
         return int(i), int(j)

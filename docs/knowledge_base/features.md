@@ -6,5 +6,5 @@
 - **Form**: average points per game over the last 5 matches (3 for a win, 1 for a draw).
 - **Rolling goals for / against**: recent scoring and conceding rates.
 - **Rest days**: days since each team's previous match.
-- **Home advantage**: a boost for the home team; 2026 co-hosts (USA, Canada, Mexico) get an
-  additional edge even at neutral venues.
+- **Home advantage**: a boost for the home team. The 2026 co-hosts (United States, Canada, Mexico)
+  only get it when they play in their own country.

@@ -45,15 +45,6 @@ class Match(Base):
     is_future: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
-class Ranking(Base):
-    __tablename__ = "rankings"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    team: Mapped[str] = mapped_column(String, index=True)
-    as_of_date: Mapped[date] = mapped_column(Date, index=True)
-    fifa_rank: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    elo: Mapped[float | None] = mapped_column(Float, nullable=True)
-
-
 class Prediction(Base):
     __tablename__ = "predictions"
     prediction_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)

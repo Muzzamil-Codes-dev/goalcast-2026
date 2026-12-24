@@ -1,37 +1,73 @@
-"""Tournament winner probabilities page (the hero chart)."""
+"""The World Cup forecast, how it did, and a fresh simulation."""
 from __future__ import annotations
 
+import json
+
+import pandas as pd
 import plotly.express as px
 import streamlit as st
 
 from _shared import require_model
-from goalcast.simulation.monte_carlo import simulate_tournament
+from goalcast.models.world_cup_report import RESULTS_PATH
+from goalcast.simulation.monte_carlo import simulate_world_cup
+
+STAGES = {
+    "p_champion": "Win the tournament",
+    "p_final": "Reach the final",
+    "p_semi_final": "Reach the semi-finals",
+    "p_quarter_final": "Reach the quarter-finals",
+    "p_round_of_16": "Reach the last 16",
+    "p_round_of_32": "Get out of the group",
+}
+
+
+def show_forecast(forecast: pd.DataFrame, key: str) -> None:
+    stage = st.selectbox("Chance to", list(STAGES), format_func=STAGES.get, key=key)
+    top = forecast.sort_values(stage, ascending=False).head(12)
+    fig = px.bar(top, x=stage, y="team", orientation="h", text_auto=".1%")
+    fig.update_traces(marker_color="#2a78d6", textposition="outside", cliponaxis=False)
+    fig.update_layout(
+        height=460, yaxis=dict(autorange="reversed", title=None),
+        xaxis=dict(tickformat=".0%", title=None, range=[0, top[stage].max() * 1.1]),
+    )
+    st.plotly_chart(fig, use_container_width=True, key=f"{key}_chart")
+    with st.expander("All 48 teams"):
+        table = forecast.rename(columns=STAGES | {"team": "Team", "group": "Group"})
+        st.dataframe(
+            table.style.format({name: "{:.1%}" for name in STAGES.values()}), hide_index=True
+        )
+
 
 predictor = require_model()
-st.title("🏆 Tournament Winner Probabilities")
-st.caption("Group stage (top 2 advance) + single-elimination bracket, simulated many times.")
+st.title("🏆 World Cup 2026 Forecast")
 
-teams = predictor.teams
-n_groups = st.selectbox("Number of groups (even)", [2, 4], index=1)
-n_sims = st.slider("Simulations", 500, 5000, 1500, step=500)
+before, now = st.tabs(["Before the tournament", "Simulate again"])
 
-per_group = 4
-needed = n_groups * per_group
-pool = st.multiselect("Teams in the tournament", teams, default=teams[:needed])
+with before:
+    if RESULTS_PATH.exists():
+        report = json.loads(RESULTS_PATH.read_text())
+        st.caption(
+            "Made only from matches played before the opening game. Spain beat Argentina 1-0 "
+            "in the final."
+        )
+        show_forecast(pd.DataFrame(report["forecast"]), "before")
+        st.subheader("How the predictions did")
+        scores = pd.DataFrame(report["scores"])[["model", "log_loss", "brier", "accuracy"]]
+        st.dataframe(
+            scores.rename(columns={
+                "model": "Model", "log_loss": "Log loss", "brier": "Brier",
+                "accuracy": "Correct result",
+            }).style.format({"Log loss": "{:.3f}", "Brier": "{:.3f}", "Correct result": "{:.0%}"}),
+            hide_index=True,
+        )
+        st.caption(f"{report['matches']} matches. Lower log loss and Brier are better.")
+    else:
+        st.info("Run `make report` to create the forecast and score it.")
 
-if len(pool) < needed:
-    st.info(f"Select {needed} teams ({n_groups} groups of {per_group}).")
-    st.stop()
-
-groups = {chr(65 + i): pool[i * per_group:(i + 1) * per_group] for i in range(n_groups)}
-with st.expander("Groups"):
-    st.json(groups)
-
-if st.button("Run simulation", type="primary"):
-    with st.spinner("Running Monte Carlo..."):
-        df = simulate_tournament(predictor.b.poisson, groups, n_sims=n_sims)
-    top = df[df["p_champion"] > 0].head(15)
-    fig = px.bar(top, x="p_champion", y="team", orientation="h", text_auto=".1%",
-                 color="p_champion", color_continuous_scale="Tealgrn")
-    fig.update_layout(height=500, yaxis=dict(autorange="reversed"), xaxis_tickformat=".0%")
-    st.plotly_chart(fig, use_container_width=True)
+with now:
+    st.caption("The same groups, using the latest model. It has now seen the tournament's results.")
+    n_sims = st.slider("Simulations", 1_000, 50_000, 10_000, step=1_000)
+    if st.button("Run simulation", type="primary"):
+        st.session_state["simulation"] = simulate_world_cup(predictor.b.poisson, n_sims=n_sims)
+    if "simulation" in st.session_state:
+        show_forecast(st.session_state["simulation"], "now")

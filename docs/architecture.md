@@ -9,15 +9,15 @@ flowchart TB
     end
 
     subgraph Features["2 · Feature Engineering"]
-        D --> E[Elo · Form · Goals<br/>Rest days · Host advantage]
+        D --> E[Elo · Form · Goals<br/>Rest days · Home advantage]
         E --> F[features.parquet]
     end
 
     subgraph Training["3 · ML + MLOps"]
         F --> G[Baselines -> XGBoost + Dixon-Coles Poisson]
         G -->|params/metrics/calibration| H[(MLflow)]
-        G --> I[model_bundle.joblib]
-        H --> J[Registry: staging -> production]
+        G --> J{Beats Elo, and no worse<br/>than production?}
+        J -->|yes| I[Production model]
     end
 
     subgraph Serving["4 · Serving"]

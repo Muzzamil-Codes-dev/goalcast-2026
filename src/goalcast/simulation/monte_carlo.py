@@ -1,127 +1,183 @@
-"""Monte Carlo tournament simulation driven by the Poisson goals model."""
+"""Monte Carlo simulation of a group or the whole 2026 World Cup.
+
+Scores are drawn from the goals model's scoreline probabilities. Every simulated tournament
+is a row in a numpy array, so 10,000 tournaments take a few seconds.
+"""
 from __future__ import annotations
 
-from collections import defaultdict
+from itertools import combinations
 
 import numpy as np
 import pandas as pd
 
-from goalcast.models.poisson import PoissonGoals
+from goalcast.models.poisson import MAX_GOALS, PoissonGoals
+from goalcast.simulation.world_cup import (
+    GROUPS_2026,
+    HOSTS,
+    LATER_ROUNDS,
+    ROUND_OF_32,
+    third_place_slots,
+    validate_groups,
+    venue_country,
+)
+
+EXTRA_TIME = 30 / 90  # share of a normal match
+STAGES = ["round_of_32", "round_of_16", *LATER_ROUNDS]
 
 
-def simulate_match(
-    poisson: PoissonGoals, home: str, away: str, neutral: bool, rng: np.random.Generator
-) -> tuple[int, int]:
-    lam_h, lam_a = poisson.expected_goals(home, away, neutral)
-    return int(rng.poisson(lam_h)), int(rng.poisson(lam_a))
+class _Scores:
+    """Draws scores, keeping each matchup's probabilities so they are computed once."""
+
+    def __init__(self, poisson: PoissonGoals, teams: list[str], rng: np.random.Generator) -> None:
+        self.poisson, self.teams, self.rng = poisson, teams, rng
+        self._cache: dict[tuple[int, int, bool], tuple[np.ndarray, tuple[float, float]]] = {}
+
+    def _matchup(self, a: int, b: int, a_at_home: bool) -> tuple[np.ndarray, tuple[float, float]]:
+        key = (a, b, a_at_home)
+        if key not in self._cache:
+            names = (self.teams[a], self.teams[b])
+            cumulative = self.poisson.scoreline_matrix(*names, neutral=not a_at_home).cumsum()
+            expected = self.poisson.expected_goals(*names, neutral=not a_at_home)
+            self._cache[key] = (cumulative, expected)
+        return self._cache[key]
+
+    def draw(self, a: int, b: int, n: int, a_at_home: bool = False) -> tuple[np.ndarray, np.ndarray]:
+        cumulative, _ = self._matchup(a, b, a_at_home)
+        cell = np.searchsorted(cumulative, self.rng.random(n) * cumulative[-1], side="right")
+        return np.divmod(cell, MAX_GOALS + 1)
+
+    def knockout(self, a: np.ndarray, b: np.ndarray, host: int | None) -> np.ndarray:
+        """Winners of one knockout match. a and b hold a team for every simulation."""
+        winners = np.empty_like(a)
+        pairs, which = np.unique(np.stack([a, b], axis=1), axis=0, return_inverse=True)
+        which = which.ravel()
+        order = np.argsort(which, kind="stable")
+        edges = np.searchsorted(which[order], np.arange(len(pairs) + 1))
+        for k, (first, second) in enumerate(pairs):
+            rows = order[edges[k]:edges[k + 1]]
+            if second == host:  # the model's home side always comes first
+                first, second = second, first
+            winners[rows] = self._decide(int(first), int(second), len(rows), first == host)
+        return winners
+
+    def _decide(self, a: int, b: int, n: int, a_at_home: bool) -> np.ndarray:
+        goals_a, goals_b = self.draw(a, b, n, a_at_home)
+        margin = goals_a - goals_b
+        level = np.flatnonzero(margin == 0)
+        _, (expected_a, expected_b) = self._matchup(a, b, a_at_home)
+        margin[level] = (
+            self.rng.poisson(expected_a * EXTRA_TIME, len(level))
+            - self.rng.poisson(expected_b * EXTRA_TIME, len(level))
+        )
+        level = np.flatnonzero(margin == 0)
+        margin[level] = self.rng.choice([-1, 1], len(level))  # penalties: a coin toss
+        return np.where(margin > 0, a, b)
 
 
-def _knockout_winner(
-    poisson: PoissonGoals, a: str, b: str, rng: np.random.Generator
-) -> str:
-    gh, ga = simulate_match(poisson, a, b, neutral=True, rng=rng)
-    if gh > ga:
-        return a
-    if ga > gh:
-        return b
-    # extra time / penalties -> weight by attacking strength
-    lam_a, lam_b = poisson.expected_goals(a, b, neutral=True)
-    return a if rng.random() < lam_a / (lam_a + lam_b) else b
+def _play_group(
+    scores: _Scores, group: list[int], n: int, hosts: frozenset[int] = frozenset()
+) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Returns finishing order, points, goal difference and goals, each (simulations, teams)."""
+    size = len(group)
+    points = np.zeros((n, size, size), dtype=int)  # points[s, i, j]: i's points against j
+    goals = np.zeros((n, size, size), dtype=int)
+    for i, j in combinations(range(size), 2):
+        if group[j] in hosts:
+            i, j = j, i
+        goals_i, goals_j = scores.draw(group[i], group[j], n, group[i] in hosts)
+        goals[:, i, j], goals[:, j, i] = goals_i, goals_j
+        points[:, i, j] = 3 * (goals_i > goals_j) + (goals_i == goals_j)
+        points[:, j, i] = 3 * (goals_j > goals_i) + (goals_i == goals_j)
+    difference = goals - goals.transpose(0, 2, 1)
+
+    # 2026 rules: points, then results between the tied teams (applied again to any teams
+    # still level), then overall goal difference and goals. FIFA then uses cards and its
+    # ranking, which this model does not have, so the last step is random.
+    keys = [points.sum(axis=2)]
+    for _ in range(2):
+        tied = np.ones((n, size, size), dtype=bool)
+        for key in keys:
+            tied &= key[:, :, None] == key[:, None, :]
+        keys += [(table * tied).sum(axis=2) for table in (points, difference, goals)]
+    keys += [difference.sum(axis=2), goals.sum(axis=2), scores.rng.random((n, size))]
+    order = np.lexsort(keys[::-1], axis=1)[:, ::-1]
+    return order, points.sum(axis=2), difference.sum(axis=2), goals.sum(axis=2)
 
 
 def simulate_group(
     poisson: PoissonGoals, teams: list[str], n_sims: int = 5000, seed: int = 0
 ) -> pd.DataFrame:
-    """Round-robin group. Returns P(advance, top 2), P(win group), expected points."""
-    rng = np.random.default_rng(seed)
-    advance: defaultdict[str, int] = defaultdict(int)
-    won_group: defaultdict[str, int] = defaultdict(int)
-    points_total: defaultdict[str, float] = defaultdict(float)
-
-    for _ in range(n_sims):
-        pts = dict.fromkeys(teams, 0)
-        gd = dict.fromkeys(teams, 0)
-        for i, h in enumerate(teams):
-            for a in teams[i + 1 :]:
-                gh, ga = simulate_match(poisson, h, a, neutral=True, rng=rng)
-                gd[h] += gh - ga
-                gd[a] += ga - gh
-                if gh > ga:
-                    pts[h] += 3
-                elif ga > gh:
-                    pts[a] += 3
-                else:
-                    pts[h] += 1
-                    pts[a] += 1
-        ranking = sorted(teams, key=lambda t: (pts[t], gd[t], rng.random()), reverse=True)
-        for t in teams:
-            points_total[t] += pts[t]
-        won_group[ranking[0]] += 1
-        for t in ranking[:2]:
-            advance[t] += 1
-
+    """One group on neutral ground: chance of a top-2 finish, of winning it, and points."""
+    scores = _Scores(poisson, teams, np.random.default_rng(seed))
+    order, points, _, _ = _play_group(scores, list(range(len(teams))), n_sims)
+    place = order.argsort(axis=1)
     return (
         pd.DataFrame({
             "team": teams,
-            "p_advance": [advance[t] / n_sims for t in teams],
-            "p_win_group": [won_group[t] / n_sims for t in teams],
-            "exp_points": [points_total[t] / n_sims for t in teams],
+            "p_advance": (place < 2).mean(axis=0),
+            "p_win_group": (place == 0).mean(axis=0),
+            "exp_points": points.mean(axis=0),
         })
         .sort_values("p_advance", ascending=False)
         .reset_index(drop=True)
     )
 
 
-def simulate_tournament(
-    poisson: PoissonGoals, groups: dict[str, list[str]], n_sims: int = 2000, seed: int = 0
+def simulate_world_cup(
+    poisson: PoissonGoals,
+    groups: dict[str, list[str]] | None = None,
+    n_sims: int = 10_000,
+    seed: int = 0,
 ) -> pd.DataFrame:
-    """Group stage (top 2 advance) -> single-elimination bracket. Returns champion probs.
-
-    Requires an even number of equal-size groups; pairs winners vs runners-up across
-    adjacent groups, then runs single elimination.
-    """
+    """The full 48-team tournament: each team's chance of reaching every stage."""
+    groups = groups or GROUPS_2026
+    validate_groups(groups)
+    names = sorted(groups)
+    teams = [team for name in names for team in groups[name]]
+    hosts = {team: teams.index(team) for team in HOSTS if team in teams}
     rng = np.random.default_rng(seed)
-    group_names = list(groups)
-    if len(group_names) % 2 != 0:
-        raise ValueError("Need an even number of groups for the bracket.")
+    scores = _Scores(poisson, teams, rng)
+    sims = np.arange(n_sims)
 
-    champions: defaultdict[str, int] = defaultdict(int)
-    finalists: defaultdict[str, int] = defaultdict(int)
-    all_teams = [t for g in groups.values() for t in g]
+    slot: dict[str, np.ndarray] = {}  # "1A" -> the team in that place, per simulation
+    thirds, third_keys = [], []
+    for g, name in enumerate(names):
+        ids = np.arange(4 * g, 4 * g + 4)
+        order, *stats = _play_group(scores, ids.tolist(), n_sims, frozenset(hosts.values()))
+        slot[f"1{name}"], slot[f"2{name}"] = ids[order[:, 0]], ids[order[:, 1]]
+        thirds.append(ids[order[:, 2]])
+        third_keys.append([stat[sims, order[:, 2]] for stat in stats])
 
-    for _ in range(n_sims):
-        winners, runners = {}, {}
-        for g, teams in groups.items():
-            res = simulate_group(poisson, teams, n_sims=1, seed=int(rng.integers(1_000_000_000)))
-            winners[g] = res.iloc[0]["team"]
-            runners[g] = res.iloc[1]["team"]
+    # The best 8 of the 12 third-placed teams: points, goal difference, then goals.
+    third = np.stack(thirds, axis=1)
+    points, difference, goals = (np.stack(k, axis=1) for k in zip(*third_keys, strict=True))
+    best = np.lexsort((rng.random(points.shape), goals, difference, points), axis=1)[:, ::-1][:, :8]
+    combos, which = np.unique(np.sort(best, axis=1), axis=0, return_inverse=True)
+    which = which.ravel()
+    for match, (_, label) in ROUND_OF_32.items():
+        if label.startswith("3:"):
+            chosen = np.array([
+                names.index(third_place_slots()["".join(names[i] for i in combo)][match])
+                for combo in combos
+            ])
+            slot[f"3@{match}"] = third[sims, chosen[which]]
 
-        # seed bracket: A1-B2, B1-A2, C1-D2, D1-C2, ...
-        bracket: list[str] = []
-        for i in range(0, len(group_names), 2):
-            g1, g2 = group_names[i], group_names[i + 1]
-            bracket += [winners[g1], runners[g2], winners[g2], runners[g1]]
+    reached = {stage: np.zeros(len(teams)) for stage in STAGES}
+    winner: dict[int, np.ndarray] = {}
 
-        round_teams = bracket
-        final_two: list[str] = []
-        while len(round_teams) > 1:
-            nxt = [
-                _knockout_winner(poisson, round_teams[k], round_teams[k + 1], rng)
-                for k in range(0, len(round_teams), 2)
-            ]
-            if len(round_teams) == 2:
-                final_two = round_teams
-            round_teams = nxt
-        for t in final_two:
-            finalists[t] += 1
-        champions[round_teams[0]] += 1
+    def play(match: int, a: np.ndarray, b: np.ndarray, stage: str) -> None:
+        winner[match] = scores.knockout(a, b, hosts.get(venue_country(match)))
+        reached[stage] += np.bincount(winner[match], minlength=len(teams))
 
-    return (
-        pd.DataFrame({
-            "team": all_teams,
-            "p_champion": [champions[t] / n_sims for t in all_teams],
-            "p_finalist": [finalists[t] / n_sims for t in all_teams],
-        })
-        .sort_values("p_champion", ascending=False)
-        .reset_index(drop=True)
-    )
+    for match, (first, second) in ROUND_OF_32.items():
+        a, b = slot[first], slot[f"3@{match}" if second.startswith("3:") else second]
+        reached["round_of_32"] += np.bincount(np.concatenate([a, b]), minlength=len(teams))
+        play(match, a, b, "round_of_16")
+    for stage, matches in LATER_ROUNDS.items():
+        for match, (first_match, second_match) in matches.items():
+            play(match, winner[first_match], winner[second_match], stage)
+
+    table = pd.DataFrame({"team": teams, "group": np.repeat(names, 4)})
+    for stage in STAGES:
+        table[f"p_{stage}"] = reached[stage] / n_sims
+    return table.sort_values("p_champion", ascending=False).reset_index(drop=True)

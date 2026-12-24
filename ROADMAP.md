@@ -7,7 +7,7 @@ all done now; this is roughly the order I worked in.
 |-------|-------|--------|
 | 0 | Scaffold (structure, config, tooling, Docker, CI) | ✅ |
 | 1 | Data engineering (ingest -> validate -> Postgres/SQLite) | ✅ |
-| 2 | Feature engineering (Elo, form, rankings, point-in-time) | ✅ |
+| 2 | Feature engineering (Elo, form, goals, point-in-time) | ✅ |
 | 3 | Models + MLflow (baselines, XGBoost, calibration, eval) | ✅ |
 | 4 | FastAPI serving (predict, log every prediction) | ✅ |
 | 5 | Streamlit dashboard (MVP: predictor + performance) | ✅ |
@@ -15,6 +15,7 @@ all done now; this is roughly the order I worked in.
 | 7 | Evidently monitoring (data/prediction drift, predicted-vs-actual) | ✅ |
 | 8 | AI Match Analyst (RAG + Claude, offline fallback) | ✅ |
 | 9 | Polish (tests, docs, architecture diagram, README) | ✅ |
+| 10 | Real 48-team format, and scoring the forecast after the tournament | ✅ |
 
 ## A few things I tried to stick to
 - **Offline-first.** Every part still runs with no external services, so it's easy to clone

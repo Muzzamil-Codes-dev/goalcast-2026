@@ -1,13 +1,15 @@
 """Training orchestrator with MLflow tracking.
 
 Flow: features -> time split -> baselines (lift check) -> calibrated XGBoost + Poisson
--> log to MLflow -> refit on all data -> save bundle -> record run in DB.
+-> log to MLflow -> refit on all data -> save as the candidate -> record run in DB.
+``registry.promote`` then decides whether the candidate is served.
 """
 from __future__ import annotations
 
 import uuid
 
 import mlflow
+import numpy as np
 
 from goalcast.config import settings
 from goalcast.data.db import ModelRun, get_session, init_db
@@ -20,6 +22,7 @@ from goalcast.models.classifier import train_classifier
 from goalcast.models.dataset import time_split
 from goalcast.models.evaluate import classification_metrics, goals_mae
 from goalcast.models.poisson import PoissonGoals
+from goalcast.models.registry import CANDIDATE_PATH, save_scorecard
 
 log = get_logger(__name__)
 
@@ -36,9 +39,11 @@ def train() -> ModelBundle:
 
     with mlflow.start_run(run_name=f"train-{version}"):
         # --- Baselines (the bar to beat) ---
+        baselines = {}
         for name, model in (("majority", MajorityBaseline()), ("elo_only", EloBaseline())):
             model.fit(split.X_train, split.y_train)
             m = classification_metrics(split.y_test, model.predict_proba(split.X_test))
+            baselines[name] = m
             log.info("baseline[%s]: %s", name, m)
             mlflow.log_metrics({f"{name}_{k}": v for k, v in m.items()})
 
@@ -71,7 +76,15 @@ def train() -> ModelBundle:
         teams=sorted(poisson_full.teams),
         metrics=metrics,
     )
-    path = bundle.save()
+    path = bundle.save(CANDIDATE_PATH)
+    test_losses = -np.log(proba[np.arange(len(proba)), split.y_test].clip(1e-15))
+    save_scorecard(
+        path, version, metrics["log_loss"], baselines["elo_only"]["log_loss"],
+        {
+            f"{m.match_date.date()} {m.home_team} v {m.away_team}": float(loss)
+            for m, loss in zip(split.test.itertuples(index=False), test_losses, strict=True)
+        },
+    )
     log.info("Saved bundle %s -> %s", version, path)
 
     _record_run(version, metrics)

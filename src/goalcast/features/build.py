@@ -11,9 +11,6 @@ from goalcast.logging_conf import get_logger
 
 log = get_logger(__name__)
 
-# 2026 co-hosts get a home-style boost even on "neutral" ground.
-HOSTS_2026 = {"USA", "Canada", "Mexico"}
-
 FEATURE_COLUMNS = [
     "elo_diff", "home_elo", "away_elo",
     "home_form", "away_form",
@@ -57,7 +54,6 @@ def build_features(df: pd.DataFrame | None = None) -> pd.DataFrame:
     df = add_form_features(df, window=settings.form_window)
 
     df["home_advantage"] = (~df["neutral"].astype(bool)).astype(float)
-    df.loc[df["home_team"].isin(HOSTS_2026), "home_advantage"] += 0.5
 
     played = df.dropna(subset=["home_score", "away_score"]).copy()
     played["outcome"] = [

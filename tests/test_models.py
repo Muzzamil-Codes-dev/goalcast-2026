@@ -1,6 +1,11 @@
 """Tests for the classifier, Poisson model, and predictor."""
 from __future__ import annotations
 
+import numpy as np
+import pandas as pd
+
+from goalcast.models.poisson import PoissonGoals
+
 
 def test_classifier_probs_sum_to_one(predictor):
     pred = predictor.predict_match("Brazil", "Qatar", neutral=True) if \
@@ -38,3 +43,31 @@ def test_predict_scoreline_top_scores(predictor):
     assert len(probs) > 0
     assert probs == sorted(probs, reverse=True)  # ranked most-likely first
     assert all(0 <= p <= 1 for p in probs)
+
+
+def test_recent_matches_count_more():
+    # Alpha beat Beta 3-0 every week long ago, then lost 0-3 every week recently.
+    old = pd.date_range("2000-01-01", periods=40, freq="7D")
+    recent = pd.date_range("2024-01-01", periods=40, freq="7D")
+    matches = pd.DataFrame({
+        "match_date": [*old, *recent], "home_team": "Alpha", "away_team": "Beta",
+        "home_score": [3] * 40 + [0] * 40, "away_score": [0] * 40 + [3] * 40, "neutral": True,
+    })
+    forgets = PoissonGoals(half_life_years=3).fit(matches).outcome_probs("Alpha", "Beta", True)
+    remembers = PoissonGoals(half_life_years=1000).fit(matches).outcome_probs("Alpha", "Beta", True)
+    assert forgets["p_away_win"] > 0.9
+    assert remembers["p_away_win"] < 0.6
+
+
+def test_goals_model_learns_the_draw_correction():
+    rng = np.random.default_rng(0)
+    goals = rng.poisson(1.1, (4000, 2))
+    # Turn some 1-0 and 0-1 results into 0-0 and 1-1, which plain Poisson cannot explain.
+    narrow = (goals.sum(axis=1) == 1) & (rng.random(4000) < 0.3)
+    goals[narrow] = rng.integers(0, 2, narrow.sum())[:, None]
+    matches = pd.DataFrame({
+        "match_date": pd.Timestamp("2024-01-01"), "home_team": rng.choice(["A", "B"], 4000),
+        "away_team": rng.choice(["C", "D"], 4000), "home_score": goals[:, 0],
+        "away_score": goals[:, 1], "neutral": True,
+    })
+    assert PoissonGoals().fit(matches).rho < -0.03

@@ -4,7 +4,6 @@ numpy>=1.26
 scipy>=1.11
 scikit-learn>=1.4
 xgboost>=2.0
-statsmodels>=0.14
 
 # --- Data engineering / DB ---
 pandera>=0.18

@@ -33,6 +33,14 @@ def classification_metrics(y_true, proba) -> dict[str, float]:
     }
 
 
+def poisson_proba(poisson_model, matches: pd.DataFrame) -> np.ndarray:
+    """Home win, draw and away win probabilities from the goals model."""
+    return np.array([
+        list(poisson_model.outcome_probs(r.home_team, r.away_team, bool(r.neutral)).values())
+        for r in matches.itertuples(index=False)
+    ])
+
+
 def goals_mae(poisson_model, test: pd.DataFrame) -> dict[str, float]:
     errs_h, errs_a = [], []
     for r in test.itertuples(index=False):

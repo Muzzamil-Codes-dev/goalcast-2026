@@ -4,7 +4,9 @@
   World Cup 2026. Not for betting.
 - **Inputs**: Elo ratings, recent form, rolling goals, rest days, home/host advantage.
 - **Outputs**: win/draw/loss probabilities, expected goals, most-likely scoreline,
-  tournament-advancement and champion probabilities.
+  each team's chance of reaching every World Cup stage.
+- **Results**: log loss 0.830 for the goals model and 0.848 for XGBoost on the 104 matches of
+  the 2026 World Cup, against 0.855 for Elo ratings alone.
 - **Limitations**: no injuries, squad changes, or weather; draws are inherently hard to
   predict; international fixtures are sparse compared with club football.
 - **Monitoring**: every prediction is logged and scored against the real result once known
