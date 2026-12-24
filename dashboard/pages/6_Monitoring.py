@@ -31,6 +31,6 @@ try:
         [{"feature": k, "psi": v, "drifted": v > 0.2} for k, v in drift["psi"].items()]
     ).sort_values("psi", ascending=False)
     st.dataframe(psi_df, use_container_width=True, hide_index=True)
-    st.caption("PSI > 0.2 indicates meaningful drift. Evidently HTML report saved to docs/ when available.")
+    st.caption("PSI > 0.2 indicates meaningful drift.")
 except Exception as exc:  # noqa: BLE001
     st.info(f"Drift check unavailable: {exc}")

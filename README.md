@@ -60,8 +60,8 @@ What I can and can't claim from this:
   live one on the same matches.
 - **Data handling.** Ingestion, Pandera schema validation, a handful of data-quality checks,
   and a SQLAlchemy database.
-- **Monitoring.** Evidently and PSI for data drift, plus a check of predicted vs actual
-  results once games have been played.
+- **Monitoring.** PSI for data drift, plus log loss, Brier score and accuracy for logged
+  predictions that have a result filled in.
 - **AI Match Analyst.** Retrieval over the project docs plus Claude to explain a prediction
   in words, with a template fallback when no API key is set.
 
@@ -107,7 +107,7 @@ tests/         unit + API tests
 ## Tech stack
 
 Python, pandas, scikit-learn, XGBoost, scipy, Pandera, SQLAlchemy, MLflow,
-FastAPI, Streamlit, Plotly, Evidently, Chroma, Anthropic Claude, Docker, GitHub Actions.
+FastAPI, Streamlit, Plotly, Chroma, Anthropic Claude, Docker, GitHub Actions.
 
 ## API endpoints
 

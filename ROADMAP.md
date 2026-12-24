@@ -12,7 +12,7 @@ all done now; this is roughly the order I worked in.
 | 4 | FastAPI serving (predict, log every prediction) | ✅ |
 | 5 | Streamlit dashboard (MVP: predictor + performance) | ✅ |
 | 6 | Poisson goals model + Monte Carlo tournament sim | ✅ |
-| 7 | Evidently monitoring (data/prediction drift, predicted-vs-actual) | ✅ |
+| 7 | Monitoring (PSI data drift, predicted-vs-actual metrics) | ✅ |
 | 8 | AI Match Analyst (RAG + Claude, offline fallback) | ✅ |
 | 9 | Polish (tests, docs, architecture diagram, README) | ✅ |
 | 10 | Real 48-team format, and scoring the forecast after the tournament | ✅ |

@@ -28,7 +28,7 @@ flowchart TB
 
     subgraph Product["5 · Product + Observability"]
         I --> M[Streamlit Dashboard]
-        D --> N[Evidently / PSI drift<br/>predicted vs actual]
+        D --> N[PSI drift<br/>predicted vs actual]
         N --> M
     end
 

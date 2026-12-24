@@ -30,4 +30,4 @@ else:
         "Model Performance · Monitoring · AI Match Analyst"
     )
 
-st.caption("Built with XGBoost, Dixon-Coles Poisson, MLflow, FastAPI, Evidently & Claude.")
+st.caption("Built with XGBoost, Dixon-Coles Poisson, MLflow, FastAPI & Claude.")
