@@ -21,15 +21,14 @@ class Settings(BaseSettings):
     anthropic_api_key: str = ""
     llm_model: str = "claude-haiku-4-5"
 
-    use_live_api: bool = False
-    football_data_api_key: str = ""
+    allow_synthetic: bool = True  # false: stop instead of training on made-up matches
 
     # Modelling knobs
     form_window: int = 5
-    test_split_date: str = "2022-01-01"  # train < this, test >=
+    test_split_date: str = "2024-01-01"  # train < this, test >= (2020-2023 is used for tuning)
 
     def ensure_dirs(self) -> None:
-        for d in (DATA_DIR / "raw", DATA_DIR / "processed", DATA_DIR / "features", ARTIFACT_DIR):
+        for d in (DATA_DIR / "raw", DATA_DIR / "features", ARTIFACT_DIR):
             d.mkdir(parents=True, exist_ok=True)
 
 

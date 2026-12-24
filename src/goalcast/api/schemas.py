@@ -24,12 +24,12 @@ class MatchPrediction(BaseModel):
 
 class GroupRequest(BaseModel):
     teams: list[str] = Field(min_length=3, max_length=6)
-    n_sims: int = 3000
+    n_sims: int = Field(default=3000, ge=1, le=100_000)
 
 
 class TournamentRequest(BaseModel):
-    groups: dict[str, list[str]]
-    n_sims: int = 1000
+    groups: dict[str, list[str]] | None = None  # defaults to the real 2026 groups
+    n_sims: int = Field(default=10_000, ge=1, le=100_000)
 
 
 class ExplainRequest(BaseModel):

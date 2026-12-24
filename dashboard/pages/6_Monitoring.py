@@ -15,7 +15,7 @@ st.title("🔍 Monitoring & Drift")
 st.subheader("Realized performance (predicted vs actual)")
 perf = realized_performance()
 if perf.get("n_scored", 0) == 0:
-    st.info(perf.get("message", "No settled predictions yet. Log predictions, then settle results."))
+    st.info("No settled predictions yet. Results aren't filled in automatically.")
 else:
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Scored", perf["n_scored"])
@@ -30,7 +30,7 @@ try:
     psi_df = pd.DataFrame(
         [{"feature": k, "psi": v, "drifted": v > 0.2} for k, v in drift["psi"].items()]
     ).sort_values("psi", ascending=False)
-    st.dataframe(psi_df, use_container_width=True, hide_index=True)
-    st.caption("PSI > 0.2 indicates meaningful drift. Evidently HTML report saved to docs/ when available.")
+    st.dataframe(psi_df, hide_index=True)
+    st.caption("PSI > 0.2 indicates meaningful drift.")
 except Exception as exc:  # noqa: BLE001
     st.info(f"Drift check unavailable: {exc}")

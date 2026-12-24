@@ -29,7 +29,6 @@ class Team(Base):
     __tablename__ = "teams"
     team_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String, unique=True, index=True)
-    confederation: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class Match(Base):
@@ -45,15 +44,6 @@ class Match(Base):
     is_future: Mapped[bool] = mapped_column(Boolean, default=False)
 
 
-class Ranking(Base):
-    __tablename__ = "rankings"
-    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    team: Mapped[str] = mapped_column(String, index=True)
-    as_of_date: Mapped[date] = mapped_column(Date, index=True)
-    fifa_rank: Mapped[int | None] = mapped_column(Integer, nullable=True)
-    elo: Mapped[float | None] = mapped_column(Float, nullable=True)
-
-
 class Prediction(Base):
     __tablename__ = "predictions"
     prediction_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
@@ -66,7 +56,7 @@ class Prediction(Base):
     p_away_win: Mapped[float] = mapped_column(Float)
     exp_home_goals: Mapped[float | None] = mapped_column(Float, nullable=True)
     exp_away_goals: Mapped[float | None] = mapped_column(Float, nullable=True)
-    # filled later when the real result is known -> powers monitoring
+    # for monitoring; nothing fills this in automatically yet
     actual_outcome: Mapped[str | None] = mapped_column(String, nullable=True)
     predicted_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 
@@ -90,8 +80,7 @@ def get_engine(url: str | None = None):
 
 
 def get_session(url: str | None = None):
-    return sessionmaker(bind=get_engine(url), expire_on_commit=False, future=True)()
-
-
-def init_db(url: str | None = None) -> None:
-    Base.metadata.create_all(get_engine(url))
+    """A new session. Any missing tables are created first, so an empty database just works."""
+    engine = get_engine(url)
+    Base.metadata.create_all(engine)
+    return sessionmaker(bind=engine, expire_on_commit=False, future=True)()

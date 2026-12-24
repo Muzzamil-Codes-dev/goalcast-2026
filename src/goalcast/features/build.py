@@ -1,4 +1,4 @@
-"""Assemble the model-ready feature table: raw matches -> features -> parquet/DB."""
+"""Assemble the model-ready feature table: raw matches -> features -> parquet."""
 from __future__ import annotations
 
 import pandas as pd
@@ -11,9 +11,6 @@ from goalcast.logging_conf import get_logger
 
 log = get_logger(__name__)
 
-# 2026 co-hosts get a home-style boost even on "neutral" ground.
-HOSTS_2026 = {"USA", "Canada", "Mexico"}
-
 FEATURE_COLUMNS = [
     "elo_diff", "home_elo", "away_elo",
     "home_form", "away_form",
@@ -22,11 +19,9 @@ FEATURE_COLUMNS = [
     "home_advantage",
 ]
 
-# Outcome encoding for the W/D/L classifier.
-OUTCOME_LABELS = {0: "home_win", 1: "draw", 2: "away_win"}
-
 
 def _outcome(home_score: float, away_score: float) -> int:
+    """The classifier's target: 0 home win, 1 draw, 2 away win."""
     if home_score > away_score:
         return 0
     if home_score == away_score:
@@ -57,7 +52,6 @@ def build_features(df: pd.DataFrame | None = None) -> pd.DataFrame:
     df = add_form_features(df, window=settings.form_window)
 
     df["home_advantage"] = (~df["neutral"].astype(bool)).astype(float)
-    df.loc[df["home_team"].isin(HOSTS_2026), "home_advantage"] += 0.5
 
     played = df.dropna(subset=["home_score", "away_score"]).copy()
     played["outcome"] = [

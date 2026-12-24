@@ -1,0 +1,20 @@
+# Secrets
+**/.env*
+!.env.example
+.streamlit/secrets.toml
+
+# Git, virtualenvs and caches
+.git
+**/.venv
+**/venv
+**/__pycache__
+**/*.egg-info
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+
+# Local databases and experiment runs. The trained model and the data files stay in.
+**/*.db
+mlruns
+mlartifacts
+.chroma

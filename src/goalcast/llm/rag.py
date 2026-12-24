@@ -1,7 +1,7 @@
 """Tiny retrieval layer over the project knowledge base.
 
-Default: dependency-free keyword retrieval (plenty for a small doc set). If chromadb is
-installed it is used instead. Either way, retrieved snippets ground the AI analyst.
+Uses Chroma, and falls back to simple keyword matching if Chroma can't be used. The
+retrieved snippets are given to the AI analyst as background.
 """
 from __future__ import annotations
 

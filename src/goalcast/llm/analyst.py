@@ -1,6 +1,6 @@
 """AI Match Analyst: grounded, plain-English explanations of a prediction.
 
-Combines (1) the model's own outputs, (2) instance-level feature drivers, and
+Combines (1) the model's own outputs, (2) a few facts about the two teams, and
 (3) retrieved knowledge-base snippets. Uses Claude when ANTHROPIC_API_KEY is set;
 otherwise a deterministic template (so the feature always works offline).
 """
@@ -10,7 +10,9 @@ from goalcast.api.predictor import Predictor
 from goalcast.config import settings
 from goalcast.features.elo import BASE_RATING
 from goalcast.llm.rag import KnowledgeBase
+from goalcast.logging_conf import get_logger
 
+log = get_logger(__name__)
 _KB = KnowledgeBase()
 
 
@@ -18,7 +20,7 @@ def _drivers(predictor: Predictor, home: str, away: str, neutral: bool) -> list[
     b = predictor.b
     home_elo = b.elo_ratings.get(home, BASE_RATING)
     away_elo = b.elo_ratings.get(away, BASE_RATING)
-    hs, as_ = predictor._snap(home), predictor._snap(away)
+    hs, as_ = predictor.snapshot(home), predictor.snapshot(away)
     lam_h, lam_a = b.poisson.expected_goals(home, away, neutral)
 
     drivers = []
@@ -79,7 +81,9 @@ def _maybe_claude(facts: str) -> str | None:
         )
         # content is a union of block types; only text blocks carry `.text`.
         return getattr(msg.content[0], "text", None)
-    except Exception:  # noqa: BLE001 - any LLM failure falls back to template
+    except Exception as exc:  # noqa: BLE001 - any LLM failure falls back to template
+        # Only the error type: the message could repeat parts of the request.
+        log.warning("Claude request failed (%s); using the template.", type(exc).__name__)
         return None
 
 
