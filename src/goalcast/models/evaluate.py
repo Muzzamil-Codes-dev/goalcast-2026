@@ -1,4 +1,4 @@
-"""Evaluation: probabilistic metrics + calibration/confusion plots.
+"""Evaluation: probabilistic metrics + a calibration plot.
 
 For a forecasting problem the probabilities matter more than the hard label, so I score
 them with log loss, Brier score and calibration curves rather than accuracy on its own.

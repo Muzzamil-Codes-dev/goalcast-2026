@@ -29,7 +29,6 @@ class Team(Base):
     __tablename__ = "teams"
     team_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     name: Mapped[str] = mapped_column(String, unique=True, index=True)
-    confederation: Mapped[str | None] = mapped_column(String, nullable=True)
 
 
 class Match(Base):
@@ -57,7 +56,7 @@ class Prediction(Base):
     p_away_win: Mapped[float] = mapped_column(Float)
     exp_home_goals: Mapped[float | None] = mapped_column(Float, nullable=True)
     exp_away_goals: Mapped[float | None] = mapped_column(Float, nullable=True)
-    # filled later when the real result is known -> powers monitoring
+    # for monitoring; nothing fills this in automatically yet
     actual_outcome: Mapped[str | None] = mapped_column(String, nullable=True)
     predicted_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now())
 

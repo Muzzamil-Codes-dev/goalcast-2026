@@ -1,8 +1,9 @@
 """Training orchestrator with MLflow tracking.
 
 Flow: features -> time split -> baselines (lift check) -> calibrated XGBoost + Poisson
--> log to MLflow -> refit on all data -> save as the candidate -> record run in DB.
-``registry.promote`` then decides whether the candidate is served.
+-> log parameters and metrics to MLflow -> refit on all data -> save as the candidate -> record run in DB.
+``registry.promote`` then decides whether the candidate is served. MLflow holds no model
+files: the saved bundle is the only copy of a model.
 """
 from __future__ import annotations
 
@@ -58,10 +59,6 @@ def train() -> ModelBundle:
 
         mlflow.log_params({"model": "xgboost+isotonic", "n_features": len(split.feature_columns)})
         mlflow.log_metrics(metrics)
-        try:
-            mlflow.sklearn.log_model(clf, "model")
-        except Exception as exc:  # noqa: BLE001 - file store can't register; bundle is source of truth
-            log.warning("MLflow model log skipped: %s", exc)
 
     # --- Refit on ALL data for serving, then bundle ---
     clf_full = train_classifier(feats[split.feature_columns], feats["outcome"])

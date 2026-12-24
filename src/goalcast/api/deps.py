@@ -36,7 +36,7 @@ def check_teams(teams: list[str], predictor: Predictor) -> None:
 
 
 def log_prediction(pred: dict, model_name: str = "goalcast-wdl") -> None:
-    """Persist every prediction so monitoring can later compare against real results."""
+    """Save a /predict/match prediction, to compare with the real result later."""
     try:
         init_db()
         session = get_session()

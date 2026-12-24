@@ -26,11 +26,11 @@ class Predictor:
     def version(self) -> str:
         return self.b.version
 
-    def _snap(self, team: str) -> dict[str, float]:
+    def snapshot(self, team: str) -> dict[str, float]:
         return self.b.team_snapshot.get(team, _DEFAULT_SNAP)
 
     def feature_row(self, home: str, away: str, neutral: bool) -> pd.DataFrame:
-        hs, as_ = self._snap(home), self._snap(away)
+        hs, as_ = self.snapshot(home), self.snapshot(away)
         home_elo = self.b.elo_ratings.get(home, BASE_RATING)
         away_elo = self.b.elo_ratings.get(away, BASE_RATING)
         adv = 0.0 if neutral else 1.0

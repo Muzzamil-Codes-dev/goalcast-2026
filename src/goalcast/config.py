@@ -22,8 +22,6 @@ class Settings(BaseSettings):
     llm_model: str = "claude-haiku-4-5"
 
     allow_synthetic: bool = True  # false: stop instead of training on made-up matches
-    use_live_api: bool = False
-    football_data_api_key: str = ""
 
     # Modelling knobs
     form_window: int = 5
