@@ -8,6 +8,7 @@ from goalcast.api.deps import get_predictor
 from goalcast.api.main import app
 from goalcast.config import settings
 from goalcast.data.db import Prediction, get_session
+from goalcast.simulation.world_cup import GROUPS_2026
 
 
 @pytest.fixture()
@@ -60,3 +61,36 @@ def test_predictions_are_logged_to_a_temporary_database(client, predictor, tmp_p
     session = get_session()
     assert session.query(Prediction).count() == 1
     session.close()
+
+
+@pytest.mark.parametrize("path", ["/predict/match", "/predict/scoreline", "/explain"])
+@pytest.mark.parametrize("home,away", [("Brazzil", "Argentina"), ("Argentina", "Brazzil")])
+def test_match_endpoints_reject_unknown_teams(client, path, home, away):
+    r = client.post(path, json={"home_team": home, "away_team": away})
+    assert r.status_code == 422
+    assert "Brazzil" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("path", ["/predict/match", "/predict/scoreline", "/explain"])
+def test_match_endpoints_reject_a_team_against_itself(client, path):
+    r = client.post(path, json={"home_team": "Argentina", "away_team": "Argentina"})
+    assert r.status_code == 422
+    assert "Argentina" in r.json()["detail"]
+
+
+@pytest.mark.parametrize("teams,problem", [
+    (["Argentina", "Brazil", "Brazzil"], "Brazzil"),
+    (["Argentina", "Brazil", "Brazil"], "Brazil"),
+])
+def test_simulate_group_rejects_bad_teams(client, teams, problem):
+    r = client.post("/simulate/group", json={"teams": teams, "n_sims": 100})
+    assert r.status_code == 422
+    assert problem in r.json()["detail"]
+
+
+def test_simulate_tournament_rejects_unknown_teams(client):
+    groups = {name: list(teams) for name, teams in GROUPS_2026.items()}
+    groups["C"][0] = "Brazzil"
+    r = client.post("/simulate/tournament", json={"groups": groups, "n_sims": 100})
+    assert r.status_code == 422
+    assert "Brazzil" in r.json()["detail"]

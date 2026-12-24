@@ -23,6 +23,18 @@ def get_predictor() -> Predictor:
     return Predictor.load()
 
 
+def check_teams(teams: list[str], predictor: Predictor) -> None:
+    """422 if the model doesn't know a team, or a team is listed twice."""
+    unknown = [t for t in teams if t not in predictor.teams]
+    if unknown:
+        raise HTTPException(status_code=422, detail=f"Unknown team: {', '.join(unknown)}")
+    repeated = sorted({t for t in teams if teams.count(t) > 1})
+    if repeated:
+        raise HTTPException(
+            status_code=422, detail=f"Team listed more than once: {', '.join(repeated)}"
+        )
+
+
 def log_prediction(pred: dict, model_name: str = "goalcast-wdl") -> None:
     """Persist every prediction so monitoring can later compare against real results."""
     try:
