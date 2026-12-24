@@ -8,6 +8,7 @@ from goalcast.api.deps import get_predictor
 from goalcast.api.main import app
 from goalcast.config import settings
 from goalcast.data.db import Prediction, get_session
+from goalcast.models.bundle import ModelBundle
 from goalcast.simulation.world_cup import GROUPS_2026
 
 
@@ -94,3 +95,13 @@ def test_simulate_tournament_rejects_unknown_teams(client):
     r = client.post("/simulate/tournament", json={"groups": groups, "n_sims": 100})
     assert r.status_code == 422
     assert "Brazzil" in r.json()["detail"]
+
+
+def test_missing_model_message_gives_a_command_that_fixes_it(monkeypatch):
+    monkeypatch.setattr(ModelBundle, "exists", staticmethod(lambda path=None: False))
+    get_predictor.cache_clear()
+
+    detail = TestClient(app).get("/teams").json()["detail"]
+
+    assert "make pipeline" in detail
+    assert "goalcast.models.train" not in detail

@@ -29,11 +29,17 @@ def realized_performance() -> dict:
 
 
 def _psi(reference: np.ndarray, current: np.ndarray, bins: int = 10) -> float:
-    """Population Stability Index, with bins taken from the reference quantiles."""
-    quantiles = np.linspace(0, 1, bins + 1)
-    edges = np.unique(np.quantile(reference, quantiles))
-    if len(edges) < 2:
+    """Population Stability Index, with bins taken from the reference quantiles.
+
+    A feature with only two values, such as home advantage, gets one bin for each.
+    """
+    values = np.unique(reference)
+    if len(values) < 2:
         return 0.0
+    if len(values) == 2:
+        edges = np.array([values[0], values.mean(), values[1]])
+    else:
+        edges = np.unique(np.quantile(reference, np.linspace(0, 1, bins + 1)))
     edges[0], edges[-1] = -np.inf, np.inf  # count current values outside the reference range
     ref_pct = np.histogram(reference, bins=edges)[0] / len(reference) + 1e-6
     cur_pct = np.histogram(current, bins=edges)[0] / max(len(current), 1) + 1e-6

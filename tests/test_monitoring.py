@@ -28,4 +28,14 @@ def test_psi_counts_values_outside_the_reference_range():
     reference = np.arange(100.0)
     current = np.array([-50.0] * 30 + [500.0] * 70)
 
-    assert _psi(reference, current) == _psi(reference, current.clip(0, 99))
+    psi = _psi(reference, current)
+    assert psi > 0.2
+    assert psi == _psi(reference, current.clip(0, 99))
+
+
+def test_psi_sees_a_shift_in_a_two_valued_feature():
+    reference = np.array([1.0] * 75 + [0.0] * 25)
+    current = np.array([1.0] * 10 + [0.0] * 90)
+
+    assert _psi(reference, current) > 0.2
+    assert _psi(reference, reference) == 0.0

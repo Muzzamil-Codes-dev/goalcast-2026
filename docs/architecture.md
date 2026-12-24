@@ -15,7 +15,7 @@ flowchart TB
     subgraph Training["3 · ML + MLOps"]
         F --> G[Baselines -> XGBoost + Dixon-Coles Poisson]
         G -->|params/metrics| H[(MLflow)]
-        G --> J{Beats Elo, and no worse<br/>than production?}
+        G --> J{Beats Elo, and at most 0.002<br/>worse than production?}
         J -->|yes| I[Production model]
     end
 
@@ -27,8 +27,10 @@ flowchart TB
 
     subgraph Product["5 · Product + Observability"]
         I --> M[Streamlit Dashboard]
-        D --> N[PSI drift<br/>predicted vs actual]
+        F --> N[PSI drift]
+        D --> P[Predicted vs actual]
         N --> M
+        P --> M
     end
 
     O[GitHub Actions: lint · test · scheduled retrain] -.-> Training

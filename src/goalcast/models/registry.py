@@ -1,8 +1,9 @@
 """Decide whether a newly trained model replaces the one being served.
 
 ``train`` saves a candidate. ``promote`` makes it the production model if it beats the
-Elo-only baseline and is no worse than the current production model on the held-out matches
-both were scored on. The very first model is always promoted, so there is something to serve.
+Elo-only baseline and its log loss is at most 0.002 worse than the current production model's
+on the held-out matches both were scored on. The very first model is always promoted, so there
+is something to serve.
 The API and dashboard only ever load the production model.
 """
 from __future__ import annotations

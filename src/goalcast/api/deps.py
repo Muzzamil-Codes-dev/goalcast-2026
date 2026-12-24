@@ -18,7 +18,7 @@ def get_predictor() -> Predictor:
     if not ModelBundle.exists():
         raise HTTPException(
             status_code=503,
-            detail="No trained model found. Run `make pipeline` (or `python -m goalcast.models.train`).",
+            detail="No trained model found. Run `make pipeline`.",
         )
     return Predictor.load()
 

@@ -1,7 +1,7 @@
 """Monte Carlo simulation of a group or the whole 2026 World Cup.
 
 Scores are drawn from the goals model's scoreline probabilities. Every simulated tournament
-is a row in a numpy array, so 10,000 tournaments take a few seconds.
+is a row in a numpy array, so 10,000 tournaments take about a second.
 """
 from __future__ import annotations
 

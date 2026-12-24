@@ -29,6 +29,8 @@ def run_pickers(teams: list[str]) -> AppTest:
 @pytest.mark.parametrize("teams,expected", [
     (["Abkhazia", "Argentina", "Spain"], ["Spain", "Argentina"]),
     (["Abkhazia", "Afghanistan"], ["Abkhazia", "Afghanistan"]),
+    (["Argentina", "Brazil"], ["Argentina", "Brazil"]),
+    (["Brazil", "Spain"], ["Brazil", "Spain"]),
 ])
 def test_pickers_start_on_the_final_when_both_teams_exist(teams, expected):
     assert [box.value for box in run_pickers(teams).selectbox] == expected

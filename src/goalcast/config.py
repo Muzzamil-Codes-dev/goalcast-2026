@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     test_split_date: str = "2024-01-01"  # train < this, test >= (2020-2023 is used for tuning)
 
     def ensure_dirs(self) -> None:
-        for d in (DATA_DIR / "raw", DATA_DIR / "processed", DATA_DIR / "features", ARTIFACT_DIR):
+        for d in (DATA_DIR / "raw", DATA_DIR / "features", ARTIFACT_DIR):
             d.mkdir(parents=True, exist_ok=True)
 
 

@@ -46,7 +46,8 @@ def build_team_snapshot(feat: pd.DataFrame) -> dict[str, dict[str, float]]:
     These are the values going into that match, so its own result is not included.
     """
     snap: dict[str, dict[str, float]] = {}
-    for r in feat.sort_values("match_date").itertuples(index=False):
+    # A stable sort keeps the table's order for matches played on the same day.
+    for r in feat.sort_values("match_date", kind="stable").itertuples(index=False):
         snap[r.home_team] = {
             "form": float(r.home_form), "gf": float(r.home_gf), "ga": float(r.home_ga),
         }

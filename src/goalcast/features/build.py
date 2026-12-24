@@ -20,7 +20,6 @@ FEATURE_COLUMNS = [
 ]
 
 
-
 def _outcome(home_score: float, away_score: float) -> int:
     """The classifier's target: 0 home win, 1 draw, 2 away win."""
     if home_score > away_score:

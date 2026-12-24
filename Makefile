@@ -62,4 +62,4 @@ down:
 	docker compose down
 
 clean:
-	rm -rf data/processed/* data/features/* models/artifacts/* mlruns
+	rm -rf data/features/* models/artifacts/* mlruns
