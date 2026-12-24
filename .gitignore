@@ -8,7 +8,7 @@ venv/
 # Env / secrets
 .env
 
-# Data (DVC-tracked)
+# Data (not committed)
 data/raw/*
 data/processed/*
 data/features/*

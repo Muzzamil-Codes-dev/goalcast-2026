@@ -20,7 +20,7 @@ on all 104 World Cup matches:
 |---|---|---|
 | Always guess the usual win/draw/loss rates | 1.055 | 47% |
 | Elo rating only | 0.855 | 68% |
-| XGBoost | 0.848 | 65% |
+| XGBoost | 0.845 | 66% |
 | **Goals model (Dixon-Coles)** | **0.830** | **70%** |
 
 Spain won it. My forecast had them third favourites at 12.5%, behind Argentina (15.6%), who
@@ -41,7 +41,8 @@ What I can and can't claim from this:
   fast the goals model forgets using 2020 to 2023. But I'd already seen, in a first test on the
   tournament, that using recent matches helped.
 
-`make report` reproduces the table. The full output is in
+`make report` reproduces the table. The XGBoost numbers come from scikit-learn 1.10.0 and
+XGBoost 3.5.0; other versions can move them in the third decimal place. The full output is in
 [docs/results/world_cup_2026.json](docs/results/world_cup_2026.json).
 
 ## What it does
@@ -56,8 +57,8 @@ What I can and can't claim from this:
   calibration curves, all scored on a time-based split so the model never trains on matches
   from the future.
 - **The MLOps side.** MLflow experiment tracking, Docker, and GitHub Actions for CI and a
-  weekly retrain. A new model only replaces the live one if it beats Elo and is no worse than the
-  live one on the same matches.
+  weekly retrain. After the first one, a new model only replaces the live one if it
+  beats Elo and its log loss on the same matches is no more than 0.002 worse.
 - **Data handling.** Ingestion, Pandera schema validation, a handful of data-quality checks,
   and a SQLAlchemy database.
 - **Monitoring.** PSI for data drift, plus log loss, Brier score and accuracy for logged
@@ -86,7 +87,8 @@ make dashboard    # Streamlit at http://localhost:8501
 Or run it with Docker and PostgreSQL:
 
 ```bash
-make up           # postgres + api + dashboard
+make pipeline     # first, so the images include a trained model
+make up           # postgres + api + dashboard (the API logs predictions to PostgreSQL)
 ```
 
 ## Project structure
@@ -129,6 +131,10 @@ Scores from that data mean nothing, and the weekly retrain refuses to use it.
 ## What it doesn't do
 
 - It doesn't know about injuries, squads or line-ups.
+- Logged predictions aren't matched to real results automatically yet, so the
+  realized-performance panel on the Monitoring page stays empty.
+- For a new matchup, XGBoost assumes both teams had 7 days' rest, and uses the form each team
+  took into its last match, so that last result isn't counted in the form.
 - If teams are still level after goals scored, FIFA looks at cards and then its ranking. I
   don't have either, so I pick at random.
 - FIFA has a fixed table for which third-placed team goes where. I use a valid draw, but not
@@ -137,8 +143,9 @@ Scores from that data mean nothing, and the weekly retrain refuses to use it.
 
 ## Roadmap
 
-See [ROADMAP.md](ROADMAP.md). Things I'd still like to add: live fixtures from
-football-data.org, a DVC remote for the data, and a cloud deployment.
+See [ROADMAP.md](ROADMAP.md). Next is matching logged predictions to real results. After that
+I'd like to add live fixtures from football-data.org, data versioning with DVC, and a cloud
+deployment.
 
 ## License
 

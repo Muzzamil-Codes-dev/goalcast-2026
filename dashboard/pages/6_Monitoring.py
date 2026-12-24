@@ -15,7 +15,7 @@ st.title("🔍 Monitoring & Drift")
 st.subheader("Realized performance (predicted vs actual)")
 perf = realized_performance()
 if perf.get("n_scored", 0) == 0:
-    st.info(perf.get("message", "No settled predictions yet. Log predictions, then settle results."))
+    st.info("No settled predictions yet. Results aren't filled in automatically.")
 else:
     c1, c2, c3, c4 = st.columns(4)
     c1.metric("Scored", perf["n_scored"])
