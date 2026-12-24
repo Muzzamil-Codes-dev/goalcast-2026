@@ -25,5 +25,5 @@ df_display = df.copy()
 for col in ("p_advance", "p_win_group"):
     df_display[col] = (df_display[col] * 100).round(1).astype(str) + "%"
 df_display["exp_points"] = df_display["exp_points"].round(2)
-st.dataframe(df_display, use_container_width=True, hide_index=True)
+st.dataframe(df_display, hide_index=True)
 st.bar_chart(df.set_index("team")["p_advance"])

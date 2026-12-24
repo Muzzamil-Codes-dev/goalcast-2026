@@ -19,7 +19,7 @@ jobs:
           pip install -r requirements.txt
           pip install -e .
       - name: Lint
-        run: ruff check src tests
+        run: ruff check src tests scripts dashboard
       - name: Type check
         run: mypy src
       - name: Test

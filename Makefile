@@ -21,7 +21,7 @@ install:
 	pip install -r requirements.txt && pip install -e .
 
 lint:
-	ruff check src tests && mypy src
+	ruff check src tests scripts dashboard && mypy src
 
 test:
 	pytest

@@ -27,14 +27,14 @@ def show_forecast(forecast: pd.DataFrame, key: str) -> None:
     fig = px.bar(top, x=stage, y="team", orientation="h", text_auto=".1%")
     fig.update_traces(marker_color="#2a78d6", textposition="outside", cliponaxis=False)
     fig.update_layout(
-        height=460, yaxis=dict(autorange="reversed", title=None),
-        xaxis=dict(tickformat=".0%", title=None, range=[0, top[stage].max() * 1.1]),
+        height=460, yaxis={"autorange": "reversed", "title": None},
+        xaxis={"tickformat": ".0%", "title": None, "range": [0, top[stage].max() * 1.1]},
     )
-    st.plotly_chart(fig, use_container_width=True, key=f"{key}_chart")
+    st.plotly_chart(fig, key=f"{key}_chart")
     with st.expander("All 48 teams"):
         table = forecast.rename(columns=STAGES | {"team": "Team", "group": "Group"})
         st.dataframe(
-            table.style.format({name: "{:.1%}" for name in STAGES.values()}), hide_index=True
+            table.style.format(dict.fromkeys(STAGES.values(), "{:.1%}")), hide_index=True
         )
 
 
