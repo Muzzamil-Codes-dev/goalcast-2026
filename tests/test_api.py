@@ -6,6 +6,8 @@ from fastapi.testclient import TestClient
 
 from goalcast.api.deps import get_predictor
 from goalcast.api.main import app
+from goalcast.config import settings
+from goalcast.data.db import Prediction, get_session
 
 
 @pytest.fixture()
@@ -49,3 +51,12 @@ def test_simulate_tournament(client):
 def test_simulate_tournament_rejects_wrong_groups(client):
     r = client.post("/simulate/tournament", json={"groups": {"A": ["Spain"]}, "n_sims": 100})
     assert r.status_code == 422
+
+
+def test_predictions_are_logged_to_a_temporary_database(client, predictor, tmp_path):
+    assert str(tmp_path) in settings.database_url
+    client.post("/predict/match",
+                json={"home_team": predictor.teams[0], "away_team": predictor.teams[1]})
+    session = get_session()
+    assert session.query(Prediction).count() == 1
+    session.close()
