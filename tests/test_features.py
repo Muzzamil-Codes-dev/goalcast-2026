@@ -5,6 +5,7 @@ import pandas as pd
 
 from goalcast.features.build import FEATURE_COLUMNS
 from goalcast.features.elo import EloEngine, add_elo_features
+from goalcast.models.bundle import build_team_snapshot
 
 
 def test_elo_winner_gains_points():
@@ -35,3 +36,18 @@ def test_build_features_has_no_nans(features: pd.DataFrame):
     assert set(FEATURE_COLUMNS).issubset(features.columns)
     assert features[FEATURE_COLUMNS].isna().sum().sum() == 0
     assert features["outcome"].isin([0, 1, 2]).all()
+
+
+def test_team_snapshot_uses_the_latest_match_home_or_away():
+    older_away = {"match_date": "2024-01-01", "home_team": "B", "away_team": "A"}
+    newer_home = {"match_date": "2024-02-01", "home_team": "A", "away_team": "B"}
+    stats = ("home_form", "home_gf", "home_ga", "away_form", "away_gf", "away_ga")
+    feat = pd.DataFrame([
+        older_away | dict.fromkeys(stats, 1.0),
+        newer_home | dict.fromkeys(stats, 2.0),
+    ])
+
+    snap = build_team_snapshot(feat)
+
+    assert snap["A"] == {"form": 2.0, "gf": 2.0, "ga": 2.0}
+    assert snap["B"] == {"form": 2.0, "gf": 2.0, "ga": 2.0}

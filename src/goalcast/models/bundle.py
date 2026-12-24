@@ -41,15 +41,16 @@ class ModelBundle:
 
 
 def build_team_snapshot(feat: pd.DataFrame) -> dict[str, dict[str, float]]:
-    """Latest known rolling form/goals per team, for building live feature rows."""
+    """Each team's form and goal averages from its latest match, home or away.
+
+    These are the values going into that match, so its own result is not included.
+    """
     snap: dict[str, dict[str, float]] = {}
-    feat = feat.sort_values("match_date")
-    for side, opp in (("home", "away"), ("away", "home")):  # noqa: B007
-        for r in feat.itertuples(index=False):
-            team = getattr(r, f"{side}_team")
-            snap[team] = {
-                "form": float(getattr(r, f"{side}_form")),
-                "gf": float(getattr(r, f"{side}_gf")),
-                "ga": float(getattr(r, f"{side}_ga")),
-            }
+    for r in feat.sort_values("match_date").itertuples(index=False):
+        snap[r.home_team] = {
+            "form": float(r.home_form), "gf": float(r.home_gf), "ga": float(r.home_ga),
+        }
+        snap[r.away_team] = {
+            "form": float(r.away_form), "gf": float(r.away_gf), "ga": float(r.away_ga),
+        }
     return snap
