@@ -1,4 +1,4 @@
-"""Evaluation: probabilistic metrics + calibration/confusion plots.
+"""Evaluation: probabilistic metrics + a calibration plot.
 
 For a forecasting problem the probabilities matter more than the hard label, so I score
 them with log loss, Brier score and calibration curves rather than accuracy on its own.
@@ -31,6 +31,14 @@ def classification_metrics(y_true, proba) -> dict[str, float]:
         "brier": multiclass_brier(y_true, proba),
         "accuracy": float(accuracy_score(y_true, preds)),
     }
+
+
+def poisson_proba(poisson_model, matches: pd.DataFrame) -> np.ndarray:
+    """Home win, draw and away win probabilities from the goals model."""
+    return np.array([
+        list(poisson_model.outcome_probs(r.home_team, r.away_team, bool(r.neutral)).values())
+        for r in matches.itertuples(index=False)
+    ])
 
 
 def goals_mae(poisson_model, test: pd.DataFrame) -> dict[str, float]:

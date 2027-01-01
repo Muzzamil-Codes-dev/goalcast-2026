@@ -1,14 +1,23 @@
 name: Scheduled Retrain
 
-# Weekly retraining pipeline. Demonstrates automated, metric-gated promotion.
+# Retrains every week. The production model is kept as an artifact, so each run compares
+# its new model with the one from the run before.
 on:
   schedule:
     - cron: "0 6 * * 1" # Mondays 06:00 UTC
   workflow_dispatch:
 
+permissions:
+  contents: read
+  actions: read
+
+concurrency: retrain
+
 jobs:
   retrain:
     runs-on: ubuntu-latest
+    env:
+      ALLOW_SYNTHETIC: "false" # never replace the model with one trained on made-up data
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -18,11 +27,30 @@ jobs:
       - run: |
           pip install -r requirements.txt
           pip install -e .
-      - name: Run pipeline
+      - name: Get the current production model
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts?name=production-model" \
+            --jq '[.artifacts[] | select(.expired | not)][0].workflow_run.id // empty')
+          if [ -n "$artifact" ]; then
+            gh run download "$artifact" --name production-model --dir models/artifacts
+          else
+            echo "No saved production model. This run will create the first one."
+          fi
+      - name: Train
         run: |
           python -m goalcast.data.ingest
           python -m goalcast.features.build
           python -m goalcast.models.train
-          python -m goalcast.models.evaluate
-      - name: Promote if better
+      - name: Promote if it is good enough
         run: python -m goalcast.models.registry --promote
+      - name: Keep the production model
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-model
+          path: |
+            models/artifacts/model_bundle.joblib
+            models/artifacts/model_bundle.json
+          retention-days: 90
+          if-no-files-found: error

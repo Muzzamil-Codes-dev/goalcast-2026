@@ -1,5 +1,5 @@
 # GoalCast 2026 — task runner
-.PHONY: help install lint test ingest features train evaluate promote serve dashboard pipeline demo-plots up down clean
+.PHONY: help install lint test ingest features train evaluate report promote serve dashboard pipeline demo-plots up down clean
 
 help:
 	@echo "install   - pip install requirements"
@@ -9,10 +9,11 @@ help:
 	@echo "features  - build point-in-time feature table"
 	@echo "train     - train models, log to MLflow"
 	@echo "evaluate  - evaluate vs baselines"
-	@echo "promote   - promote best model staging->production"
+	@echo "promote   - serve the new model if it is good enough"
 	@echo "serve     - run FastAPI on :8000"
 	@echo "dashboard - run Streamlit on :8501"
-	@echo "pipeline  - ingest -> features -> train -> evaluate"
+	@echo "pipeline  - ingest -> features -> train -> promote -> evaluate"
+	@echo "report    - score the World Cup forecast against the real results"
 	@echo "demo-plots- regenerate README demo images (winner + scoreline)"
 	@echo "up/down   - docker compose up/down"
 
@@ -20,7 +21,7 @@ install:
 	pip install -r requirements.txt && pip install -e .
 
 lint:
-	ruff check src tests && mypy src
+	ruff check src tests scripts dashboard && mypy src
 
 test:
 	pytest
@@ -46,7 +47,10 @@ serve:
 dashboard:
 	streamlit run dashboard/app.py
 
-pipeline: ingest features train evaluate
+report:
+	python -m goalcast.models.world_cup_report
+
+pipeline: ingest features train promote evaluate
 
 demo-plots:
 	python scripts/make_demo_plots.py
@@ -58,4 +62,4 @@ down:
 	docker compose down
 
 clean:
-	rm -rf data/processed/* data/features/* models/artifacts/* mlruns
+	rm -rf data/features/* models/artifacts/* mlruns

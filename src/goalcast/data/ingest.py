@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from goalcast.config import DATA_DIR, settings
-from goalcast.data.db import Match, Team, get_session, init_db
+from goalcast.data.db import Match, Team, get_session
 from goalcast.data.quality import check
 from goalcast.data.schema import validate_matches
 from goalcast.logging_conf import get_logger
@@ -24,7 +24,7 @@ PUBLIC_CSV = "https://raw.githubusercontent.com/martj42/international_results/ma
 _SYNTH_TEAMS = {
     "Brazil": 1.9, "France": 1.85, "Argentina": 1.8, "England": 1.7, "Spain": 1.7,
     "Germany": 1.65, "Portugal": 1.6, "Netherlands": 1.55, "Belgium": 1.5, "Italy": 1.5,
-    "Croatia": 1.4, "Uruguay": 1.4, "Mexico": 1.3, "USA": 1.3, "Colombia": 1.3,
+    "Croatia": 1.4, "Uruguay": 1.4, "Mexico": 1.3, "United States": 1.3, "Colombia": 1.3,
     "Senegal": 1.25, "Japan": 1.25, "Morocco": 1.2, "Switzerland": 1.2, "Denmark": 1.2,
     "South Korea": 1.15, "Poland": 1.1, "Serbia": 1.1, "Ecuador": 1.05, "Ghana": 1.0,
     "Canada": 1.0, "Australia": 0.95, "Tunisia": 0.9, "Iran": 0.95, "Nigeria": 1.1,
@@ -80,6 +80,8 @@ def _generate_synthetic(seed: int = 42, n_per_pair_year: int = 1) -> pd.DataFram
 def load_raw() -> pd.DataFrame:
     df = _download_public()
     if df is None:
+        if not settings.allow_synthetic:
+            raise RuntimeError("Real match data is unavailable and ALLOW_SYNTHETIC is false.")
         df = _generate_synthetic()
     df["match_date"] = pd.to_datetime(df["match_date"], errors="coerce")
     df = df.dropna(subset=["match_date", "home_team", "away_team"])
@@ -103,7 +105,6 @@ def ingest() -> pd.DataFrame:
     raw_path = DATA_DIR / "raw" / "matches.parquet"
     df.to_parquet(raw_path, index=False)
 
-    init_db()
     session = get_session()
     session.query(Match).delete()
     session.query(Team).delete()

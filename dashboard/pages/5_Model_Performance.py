@@ -34,6 +34,6 @@ if runs:
     st.dataframe(pd.DataFrame([{
         "version": r.version, "stage": r.stage, "log_loss": r.log_loss,
         "brier": r.brier, "accuracy": r.accuracy, "mae_goals": r.mae_goals,
-    } for r in runs]), use_container_width=True, hide_index=True)
+    } for r in runs]), hide_index=True)
 else:
     st.info("No runs recorded yet.")

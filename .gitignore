@@ -8,13 +8,11 @@ venv/
 # Env / secrets
 .env
 
-# Data (DVC-tracked)
+# Data (not committed)
 data/raw/*
-data/processed/*
 data/features/*
 *.db
 !data/raw/.gitkeep
-!data/processed/.gitkeep
 !data/features/.gitkeep
 
 # Models / experiments

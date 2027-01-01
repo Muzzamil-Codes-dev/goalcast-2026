@@ -1,68 +1,66 @@
-"""Generate the README demo plots — tournament winner odds + a scoreline heatmap —
-to match the committed ``docs/screenshots/calibration.png``.
+"""Draw the README charts from the pre-tournament forecast.
 
-These three images make up the README "Demo" table. ``calibration.png`` is written
-by ``goalcast.models.evaluate``; this script writes the other two from the trained
-model bundle, so the whole table is reproducible rather than hand-pasted.
+``winner.png`` comes from docs/results/world_cup_2026.json (``make report``).
+``scoreline.png`` shows the final, as forecast from matches before the opening game.
+``calibration.png`` is drawn by ``make evaluate``.
 
-Run after ``make pipeline`` (needs ``models/artifacts/model_bundle.joblib``)::
+Run after ``make ingest`` and ``make report``::
 
     python scripts/make_demo_plots.py
 """
 from __future__ import annotations
 
+import json
+
 import matplotlib
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.ticker import PercentFormatter  # noqa: E402
+import pandas as pd  # noqa: E402
 
-from goalcast.api.predictor import Predictor  # noqa: E402
-from goalcast.config import ROOT  # noqa: E402
-from goalcast.simulation.monte_carlo import simulate_tournament  # noqa: E402
+from goalcast.features.build import build_features  # noqa: E402
+from goalcast.models.evaluate import PLOT_DIR  # noqa: E402
+from goalcast.models.poisson import PoissonGoals  # noqa: E402
+from goalcast.models.world_cup_report import OPENING_DAY, RESULTS_PATH  # noqa: E402
 
-PLOT_DIR = ROOT / "docs" / "screenshots"
-TEAL = "#1b9e8f"
-
-# A credible 16-team demo field — 2026 hosts (USA/Mexico/Canada) + top contenders —
-# so the bracket reads like a real World Cup rather than an alphabetical slice.
-DEMO_FIELD = [
-    "Argentina", "France", "Brazil", "England", "Spain", "Germany", "Portugal",
-    "Netherlands", "Belgium", "Croatia", "Uruguay", "Morocco", "Japan",
-    "United States", "Mexico", "Canada",
-]
+BLUE, GREY = "#2a78d6", "#b9b8b2"
+INK, MUTED = "#0b0b0b", "#52514e"
+CHAMPION = "Spain"
 
 
-def winner_plot(df, path) -> None:
-    top = df[df["p_champion"] > 0].head(10).iloc[::-1]  # reverse: highest bar on top
+def winner_plot(forecast: pd.DataFrame, path) -> None:
+    top = forecast.nlargest(10, "p_champion").iloc[::-1]
     fig, ax = plt.subplots(figsize=(6, 5))
-    bars = ax.barh(top["team"], top["p_champion"], color=TEAL)
-    ax.bar_label(bars, labels=[f"{v:.1%}" for v in top["p_champion"]], padding=3, fontsize=9)
-    ax.set(xlabel="P(champion)", title="Tournament winner odds (Monte Carlo)")
-    ax.xaxis.set_major_formatter(PercentFormatter(1.0))
-    ax.margins(x=0.16)
+    colors = [BLUE if team == CHAMPION else GREY for team in top["team"]]
+    bars = ax.barh(top["team"], top["p_champion"], color=colors, height=0.62)
+    labels = [
+        f"{p:.1%}" + ("  won it" if team == CHAMPION else "")
+        for team, p in zip(top["team"], top["p_champion"], strict=True)
+    ]
+    ax.bar_label(bars, labels=labels, padding=4, fontsize=9, color=INK)
+    ax.set_title("Chance of winning, before the first match", loc="left", fontsize=12, color=INK)
+    ax.set_xticks([])
+    ax.tick_params(axis="y", length=0, labelcolor=MUTED)
+    ax.spines[["top", "right", "bottom"]].set_visible(False)
+    ax.spines["left"].set_color("#d6d5cf")
+    ax.margins(x=0.18)
     fig.tight_layout()
     fig.savefig(path, dpi=120, bbox_inches="tight")
     plt.close(fig)
 
 
-def scoreline_plot(poisson, home: str, away: str, path, maxg: int = 5) -> None:
+def scoreline_plot(poisson: PoissonGoals, home: str, away: str, path, maxg: int = 5) -> None:
     mat = poisson.scoreline_matrix(home, away, neutral=True)[: maxg + 1, : maxg + 1]
     fig, ax = plt.subplots(figsize=(5.6, 5))
-    im = ax.imshow(mat, cmap="Greens", origin="upper")
-    hi = mat.max()
-    for i in range(mat.shape[0]):
-        for j in range(mat.shape[1]):
-            ax.text(
-                j, i, f"{mat[i, j]:.0%}", ha="center", va="center", fontsize=8,
-                color="white" if mat[i, j] > hi * 0.6 else "#222",
-            )
-    ax.set(
-        xticks=range(maxg + 1), yticks=range(maxg + 1),
-        xlabel=f"{away} goals", ylabel=f"{home} goals",
-        title=f"Scoreline probabilities\n{home} vs {away}",
-    )
-    fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
+    ax.imshow(mat, cmap="Blues", origin="upper")
+    for (i, j), p in [((i, j), mat[i, j]) for i in range(maxg + 1) for j in range(maxg + 1)]:
+        ax.text(j, i, f"{p:.0%}", ha="center", va="center", fontsize=9,
+                color="white" if p > mat.max() * 0.6 else INK)
+    ax.set(xticks=range(maxg + 1), yticks=range(maxg + 1),
+           xlabel=f"{away} goals", ylabel=f"{home} goals")
+    ax.set_title(f"{home} v {away}: chance of each score", loc="left", fontsize=12, color=INK)
+    ax.tick_params(length=0)
+    ax.spines[:].set_visible(False)
     fig.tight_layout()
     fig.savefig(path, dpi=120, bbox_inches="tight")
     plt.close(fig)
@@ -70,26 +68,12 @@ def scoreline_plot(poisson, home: str, away: str, path, maxg: int = 5) -> None:
 
 def main() -> None:
     PLOT_DIR.mkdir(parents=True, exist_ok=True)
-    pred = Predictor.load()
-    teams = pred.teams
-
-    per_group = 4
-    # Prefer the curated marquee field; fall back to whatever's available.
-    pool = [t for t in DEMO_FIELD if t in teams]
-    if len(pool) < 16:
-        pool = (pool + [t for t in teams if t not in pool])[:16]
-    n_groups = 4 if len(pool) >= 16 else 2
-    pool = pool[: n_groups * per_group]
-    groups = {chr(65 + i): pool[i * per_group:(i + 1) * per_group] for i in range(n_groups)}
-
-    df = simulate_tournament(pred.b.poisson, groups, n_sims=2000, seed=42)
-    winner_plot(df, PLOT_DIR / "winner.png")
-
-    home, away = df.iloc[0]["team"], df.iloc[1]["team"]
-    scoreline_plot(pred.b.poisson, home, away, PLOT_DIR / "scoreline.png")
-
-    print(f"Saved winner.png + scoreline.png to {PLOT_DIR}")
-    print(f"Projected final used for the scoreline heatmap: {home} vs {away}")
+    forecast = pd.DataFrame(json.loads(RESULTS_PATH.read_text())["forecast"])
+    winner_plot(forecast, PLOT_DIR / "winner.png")
+    matches = build_features()
+    poisson = PoissonGoals().fit(matches[matches["match_date"] < OPENING_DAY])
+    scoreline_plot(poisson, "Spain", "Argentina", PLOT_DIR / "scoreline.png")
+    print(f"Saved winner.png and scoreline.png to {PLOT_DIR}")
 
 
 if __name__ == "__main__":

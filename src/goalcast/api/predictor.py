@@ -4,7 +4,6 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from goalcast.features.build import HOSTS_2026
 from goalcast.features.elo import BASE_RATING
 from goalcast.models.bundle import ModelBundle
 
@@ -27,16 +26,14 @@ class Predictor:
     def version(self) -> str:
         return self.b.version
 
-    def _snap(self, team: str) -> dict[str, float]:
+    def snapshot(self, team: str) -> dict[str, float]:
         return self.b.team_snapshot.get(team, _DEFAULT_SNAP)
 
-    def _feature_row(self, home: str, away: str, neutral: bool) -> pd.DataFrame:
-        hs, as_ = self._snap(home), self._snap(away)
+    def feature_row(self, home: str, away: str, neutral: bool) -> pd.DataFrame:
+        hs, as_ = self.snapshot(home), self.snapshot(away)
         home_elo = self.b.elo_ratings.get(home, BASE_RATING)
         away_elo = self.b.elo_ratings.get(away, BASE_RATING)
         adv = 0.0 if neutral else 1.0
-        if home in HOSTS_2026:
-            adv += 0.5
         row = {
             "elo_diff": home_elo - away_elo, "home_elo": home_elo, "away_elo": away_elo,
             "home_form": hs["form"], "away_form": as_["form"],
@@ -46,7 +43,7 @@ class Predictor:
         return pd.DataFrame([row])[self.b.feature_columns]
 
     def predict_match(self, home: str, away: str, neutral: bool = False) -> dict:
-        proba = self.b.classifier.predict_proba(self._feature_row(home, away, neutral))[0]
+        proba = self.b.classifier.predict_proba(self.feature_row(home, away, neutral))[0]
         lam_h, lam_a = self.b.poisson.expected_goals(home, away, neutral)
         score = self.b.poisson.most_likely_score(home, away, neutral)
         return {

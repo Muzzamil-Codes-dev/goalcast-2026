@@ -7,11 +7,18 @@ from sklearn.calibration import CalibratedClassifierCV
 from xgboost import XGBClassifier
 
 from goalcast.api.predictor import Predictor
+from goalcast.config import settings
 from goalcast.data.ingest import _generate_synthetic
 from goalcast.features.build import FEATURE_COLUMNS, build_features
 from goalcast.features.elo import current_ratings
 from goalcast.models.bundle import ModelBundle, build_team_snapshot
 from goalcast.models.poisson import PoissonGoals
+
+
+@pytest.fixture(autouse=True)
+def temporary_database(tmp_path, monkeypatch):
+    """Keep tests away from data/goalcast.db."""
+    monkeypatch.setattr(settings, "database_url", f"sqlite:///{tmp_path / 'test.db'}")
 
 
 @pytest.fixture(scope="session")

@@ -5,7 +5,6 @@ keep the probabilities (and the Brier score) honest.
 """
 from __future__ import annotations
 
-import numpy as np
 import pandas as pd
 from sklearn.calibration import CalibratedClassifierCV
 from xgboost import XGBClassifier
@@ -34,7 +33,3 @@ def train_classifier(
     model = build_classifier(params)
     model.fit(X, y)
     return model
-
-
-def predict_proba(model: CalibratedClassifierCV, X: pd.DataFrame) -> np.ndarray:
-    return model.predict_proba(X)

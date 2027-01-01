@@ -6,7 +6,7 @@ from functools import lru_cache
 from fastapi import HTTPException
 
 from goalcast.api.predictor import Predictor
-from goalcast.data.db import Prediction, get_session, init_db
+from goalcast.data.db import Prediction, get_session
 from goalcast.logging_conf import get_logger
 from goalcast.models.bundle import ModelBundle
 
@@ -18,15 +18,26 @@ def get_predictor() -> Predictor:
     if not ModelBundle.exists():
         raise HTTPException(
             status_code=503,
-            detail="No trained model found. Run `make pipeline` (or `python -m goalcast.models.train`).",
+            detail="No trained model found. Run `make pipeline`.",
         )
     return Predictor.load()
 
 
+def check_teams(teams: list[str], predictor: Predictor) -> None:
+    """422 if the model doesn't know a team, or a team is listed twice."""
+    unknown = [t for t in teams if t not in predictor.teams]
+    if unknown:
+        raise HTTPException(status_code=422, detail=f"Unknown team: {', '.join(unknown)}")
+    repeated = sorted({t for t in teams if teams.count(t) > 1})
+    if repeated:
+        raise HTTPException(
+            status_code=422, detail=f"Team listed more than once: {', '.join(repeated)}"
+        )
+
+
 def log_prediction(pred: dict, model_name: str = "goalcast-wdl") -> None:
-    """Persist every prediction so monitoring can later compare against real results."""
+    """Save a /predict/match prediction, to compare with the real result later."""
     try:
-        init_db()
         session = get_session()
         session.add(Prediction(
             home_team=pred["home_team"], away_team=pred["away_team"],
